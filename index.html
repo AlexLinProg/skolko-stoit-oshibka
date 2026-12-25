@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Сколько стоит ошибка?</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="app">
+    <section id="screen-start" class="screen">
+      <h1>Сколько стоит ошибка?</h1>
+      <p class="lead">Ты запускаешь маленький сервис онлайн-записи для салонов. Нужно продержаться 30 дней.
+        Ночью падает сервер, утром приходит крупный заказ, вечером просят возврат.</p>
+      <p class="muted">Все цифры, люди и события выдуманы.</p>
+      <button id="btn-start" class="btn primary">Начать</button>
+    </section>
+
+    <section id="screen-game" class="screen hidden">
+      <header class="topbar">
+        <div class="day" id="day-label">День 1 из 30</div>
+        <div class="slot" id="slot-label">Утро</div>
+      </header>
+      <div class="stats" id="stats"></div>
+      <div class="card" id="card"></div>
+    </section>
+  </main>
+</body>
+</html>
