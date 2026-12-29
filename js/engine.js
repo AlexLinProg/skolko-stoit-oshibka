@@ -3,7 +3,20 @@
 (function (root) {
   'use strict';
 
+  var Rng = typeof require === 'function' ? require('./rng.js') : root.Rng;
+  var GameEvents = typeof require === 'function' ? require('./events.js') : root.GameEvents;
+
   var DAYS = 30;
+  var SLOTS = ['morning', 'evening', 'night'];
+  var SLOT_NAMES = { morning: 'Утро', evening: 'Вечер', night: 'Ночь' };
+
+  // шанс, что в этой части дня ничего не случится
+  var QUIET = { morning: 0.25, evening: 0.3, night: 0.55 };
+
+  // события, которые случаются в конкретный день
+  var FIXED = {
+    1: { morning: 'launch', night: 'server_down' }
+  };
 
   // границы показателей
   var LIMITS = {
@@ -34,8 +47,125 @@
       debt: 20,     // техдолг, чем больше - тем чаще всё падает
       price: 100,   // сколько платит один клиент в день
       costs: 600,   // сервер, смс и прочее в день
-      flags: {}
+      flags: {},
+      slot: 0,
+      current: null,  // id события в текущей части дня
+      quietToday: 0,
+      seen: {},       // id события -> день, когда было
+      decisions: []
     };
+  }
+
+  function slotName(state) {
+    return SLOTS[state.slot];
+  }
+
+  function eventWeight(ev, state) {
+    if (typeof ev.weight === 'function') return ev.weight(state);
+    return ev.weight == null ? 1 : ev.weight;
+  }
+
+  function canHappen(ev, state, slot) {
+    if (ev.fixed) return false;
+    var slots = Array.isArray(ev.slot) ? ev.slot : [ev.slot];
+    if (slots.indexOf(slot) < 0) return false;
+    if (ev.when && !ev.when(state)) return false;
+    var last = state.seen[ev.id];
+    if (last != null) {
+      if (ev.once) return false;
+      var cooldown = ev.cooldown == null ? 4 : ev.cooldown;
+      if (state.day - last <= cooldown) return false;
+    }
+    return true;
+  }
+
+  // выбирает событие для текущей части дня, null - тихо
+  function enterSlot(state) {
+    var slot = slotName(state);
+    var rng = Rng.makeRng(state.seed, state.day, slot, 'event');
+    var id = null;
+
+    var fixed = FIXED[state.day] && FIXED[state.day][slot];
+    if (fixed) {
+      id = fixed;
+    } else {
+      var quiet = QUIET[slot];
+      if (slot === 'night') quiet -= state.debt / 200;
+      // хотя бы одно событие за день
+      var mustHappen = slot === 'night' && state.quietToday >= 2;
+      if (mustHappen || !rng.chance(quiet)) {
+        var pool = GameEvents.list.filter(function (ev) { return canHappen(ev, state, slot); });
+        var ev = rng.weighted(pool, function (e) { return eventWeight(e, state); });
+        if (ev) id = ev.id;
+      }
+    }
+
+    state.current = id;
+    if (id) state.seen[id] = state.day;
+    else state.quietToday++;
+    return id ? GameEvents.byId[id] : null;
+  }
+
+  function currentEvent(state) {
+    return state.current ? GameEvents.byId[state.current] : null;
+  }
+
+  function choose(state, choiceId) {
+    var ev = currentEvent(state);
+    if (!ev) throw new Error('сейчас нет события');
+    var choice = ev.choices.filter(function (c) { return c.id === choiceId; })[0];
+    if (!choice) throw new Error('нет варианта ' + choiceId + ' в ' + ev.id);
+
+    var delta = applyFx(state, choice.fx);
+    state.decisions.push({ day: state.day, slot: slotName(state), event: ev.id, choice: choice.id });
+    state.current = null;
+    return { text: choice.result, delta: delta };
+  }
+
+  // переход к следующей части дня; после ночи считается итог дня
+  function nextSlot(state) {
+    state.current = null;
+    if (state.slot < SLOTS.length - 1) {
+      state.slot++;
+      return null;
+    }
+    return endDay(state);
+  }
+
+  function endDay(state) {
+    var rng = Rng.makeRng(state.seed, state.day, 'end');
+    var summary = { day: state.day, lines: [] };
+
+    var income = state.clients * state.price;
+    var before = { money: state.money, energy: state.energy, clients: state.clients, trust: state.trust };
+    applyFx(state, { money: income - state.costs });
+    summary.lines.push('Подписки принесли ' + income + ' ₽, расходы ' + state.costs + ' ₽');
+
+    // работа выматывает, сон возвращает силы
+    applyFx(state, { energy: 10 });
+
+    // доверие решает, уходят клиенты или приходят
+    if (state.trust < 40 && rng.chance((40 - state.trust) / 40)) {
+      applyFx(state, { clients: -1 });
+      summary.lines.push('Один салон ушёл: «у вас всё время что-то не так»');
+    } else if (state.trust > 65 && rng.chance((state.trust - 65) / 50)) {
+      applyFx(state, { clients: 1 });
+      summary.lines.push('Новый салон пришёл по совету знакомых');
+    }
+
+    // код стареет сам
+    applyFx(state, { debt: 1 });
+
+    summary.delta = {
+      money: state.money - before.money,
+      energy: state.energy - before.energy,
+      clients: state.clients - before.clients
+    };
+
+    state.day++;
+    state.slot = 0;
+    state.quietToday = 0;
+    return summary;
   }
 
   // fx - {money: -3000, energy: -10, ...}; возвращает реальные изменения после ограничений
@@ -55,11 +185,18 @@
 
   var api = {
     DAYS: DAYS,
+    SLOTS: SLOTS,
+    SLOT_NAMES: SLOT_NAMES,
     LIMITS: LIMITS,
     clamp: clamp,
     clone: clone,
     newGame: newGame,
-    applyFx: applyFx
+    applyFx: applyFx,
+    slotName: slotName,
+    enterSlot: enterSlot,
+    currentEvent: currentEvent,
+    choose: choose,
+    nextSlot: nextSlot
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
