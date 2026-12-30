@@ -141,8 +141,12 @@
     applyFx(state, { money: income - state.costs });
     summary.lines.push('Подписки принесли ' + income + ' ₽, расходы ' + state.costs + ' ₽');
 
-    // работа выматывает, сон возвращает силы
-    applyFx(state, { energy: 10 });
+    // работа выматывает, сон возвращает силы, если ночью не дёргали
+    var nightBusy = state.seen && state.decisions.some(function (d) {
+      return d.day === state.day && d.slot === 'night';
+    });
+    applyFx(state, { energy: nightBusy ? 0 : 12 });
+    summary.lines.push(nightBusy ? 'Ночь вышла беспокойной, толком не выспался' : 'Нормально выспался');
 
     // доверие решает, уходят клиенты или приходят
     if (state.trust < 40 && rng.chance((40 - state.trust) / 40)) {

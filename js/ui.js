@@ -102,7 +102,22 @@
     card.appendChild(btn);
   }
 
+  function renderSummary(state, summary, onNext) {
+    var card = $('card');
+    card.innerHTML = '';
+    card.appendChild(el('h2', null, 'Итог дня ' + summary.day));
+    var ul = el('ul', 'summary');
+    summary.lines.forEach(function (line) { ul.appendChild(el('li', null, fill(line, state))); });
+    card.appendChild(ul);
+    var d = deltaText(summary.delta);
+    if (d) card.appendChild(el('p', 'delta', 'За ночь и день: ' + d));
+    var btn = el('button', 'btn primary', 'Следующий день');
+    btn.addEventListener('click', onNext);
+    card.appendChild(btn);
+  }
+
   root.UI = {
+    renderSummary: renderSummary,
     $: $,
     el: el,
     money: money,

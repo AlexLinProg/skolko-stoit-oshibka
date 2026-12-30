@@ -31,7 +31,12 @@
   }
 
   function next() {
-    Engine.nextSlot(state);
+    var summary = Engine.nextSlot(state);
+    if (summary) {
+      UI.renderStats(state);
+      UI.renderSummary(state, summary, step);
+      return;
+    }
     step();
   }
 
