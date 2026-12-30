@@ -54,9 +54,43 @@ h1 { font-size: 30px; margin: 32px 0 12px; }
 .day { font-weight: 600; font-size: 18px; }
 .slot { color: var(--muted); }
 
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.stat {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.stat-name { font-size: 13px; color: var(--muted); }
+.stat-value { font-weight: 600; font-size: 17px; white-space: nowrap; }
+.bar {
+  height: 5px;
+  background: var(--line);
+  border-radius: 3px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+.bar-fill { height: 100%; background: var(--accent); }
+.bar.low .bar-fill { background: var(--bad); }
+
 .card {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 20px;
 }
+.card h2 { margin: 0 0 8px; font-size: 22px; }
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+.choice { width: 100%; }
+.delta { color: var(--muted); font-size: 15px; }
