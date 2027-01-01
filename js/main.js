@@ -17,6 +17,14 @@
       showEnd();
       return;
     }
+    if (state.slot === 0 && state.started !== state.day) {
+      var news = Engine.startDay(state);
+      UI.renderStats(state);
+      if (news.length) {
+        UI.renderNews(state, news, step);
+        return;
+      }
+    }
     UI.renderStats(state);
     var ev = Engine.enterSlot(state);
     if (!ev) {

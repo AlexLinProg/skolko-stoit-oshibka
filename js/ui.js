@@ -102,6 +102,28 @@
     card.appendChild(btn);
   }
 
+  function fromText(from) {
+    return 'день ' + from.day + ', «' + from.title + '»: ' + from.label.toLowerCase();
+  }
+
+  // утро, когда аукнулись старые решения
+  function renderNews(state, news, onNext) {
+    var card = $('card');
+    card.innerHTML = '';
+    card.appendChild(el('h2', null, 'Аукнулось'));
+    news.forEach(function (n) {
+      var item = el('div', 'news');
+      item.appendChild(el('p', null, fill(n.text, state)));
+      var d = deltaText(n.delta);
+      if (d) item.appendChild(el('p', 'delta', d));
+      if (n.from) item.appendChild(el('p', 'from', 'Из-за решения: ' + fromText(n.from)));
+      card.appendChild(item);
+    });
+    var btn = el('button', 'btn primary', 'Понятно');
+    btn.addEventListener('click', onNext);
+    card.appendChild(btn);
+  }
+
   function renderSummary(state, summary, onNext) {
     var card = $('card');
     card.innerHTML = '';
@@ -118,6 +140,8 @@
 
   root.UI = {
     renderSummary: renderSummary,
+    renderNews: renderNews,
+    fromText: fromText,
     $: $,
     el: el,
     money: money,

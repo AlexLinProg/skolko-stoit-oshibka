@@ -53,6 +53,9 @@
       quietToday: 0,
       seen: {},       // id события -> день, когда было
       decisions: [],
+      pending: [],    // отложенные последствия
+      news: [],       // что аукнулось сегодня утром
+      from: null,     // какое решение вызвало текущее событие
       over: null
     };
   }
@@ -87,7 +90,11 @@
     var id = null;
 
     var fixed = FIXED[state.day] && FIXED[state.day][slot];
-    if (fixed) {
+    var due = takePendingEvent(state, slot);
+    if (due) {
+      id = due.event;
+      state.from = due.from;
+    } else if (fixed) {
       id = fixed;
     } else {
       var quiet = QUIET[slot];
@@ -107,6 +114,47 @@
     return id ? GameEvents.byId[id] : null;
   }
 
+  // отложенное событие на сегодня в эту часть дня, если есть
+  function takePendingEvent(state, slot) {
+    for (var i = 0; i < state.pending.length; i++) {
+      var p = state.pending[i];
+      if (p.event && p.day <= state.day && (p.slot || 'morning') === slot) {
+        state.pending.splice(i, 1);
+        return p;
+      }
+    }
+    return null;
+  }
+
+  // ставит последствия решения в очередь: [{in: 2, text, fx}] или [{in: 1, event: 'id', slot}]
+  function schedule(state, later, from) {
+    (later || []).forEach(function (l) {
+      state.pending.push({
+        day: state.day + (l.in || 1),
+        event: l.event || null,
+        slot: l.slot || null,
+        text: l.text || null,
+        fx: l.fx || null,
+        hint: l.hint || null,
+        from: from
+      });
+    });
+  }
+
+  // в начале дня срабатывают отложенные эффекты; возвращает, что аукнулось
+  function startDay(state) {
+    var fired = [];
+    state.pending = state.pending.filter(function (p) {
+      if (p.event || p.day > state.day) return true;
+      var delta = applyFx(state, p.fx);
+      fired.push({ text: p.text, delta: delta, from: p.from });
+      return false;
+    });
+    state.news = fired;
+    state.started = state.day;
+    return fired;
+  }
+
   function currentEvent(state) {
     return state.current ? GameEvents.byId[state.current] : null;
   }
@@ -117,10 +165,21 @@
     var choice = ev.choices.filter(function (c) { return c.id === choiceId; })[0];
     if (!choice) throw new Error('нет варианта ' + choiceId + ' в ' + ev.id);
 
+    var from = { day: state.day, event: ev.id, choice: choice.id, title: ev.title, label: choice.label };
     var delta = applyFx(state, choice.fx);
+    schedule(state, choice.later, from);
+    if (choice.set) Object.keys(choice.set).forEach(function (k) { state.flags[k] = choice.set[k]; });
     state.decisions.push({ day: state.day, slot: slotName(state), event: ev.id, choice: choice.id });
     state.current = null;
+    state.from = null;
     return { text: choice.result, delta: delta };
+  }
+
+  // что назревает: только то, у чего есть подсказка
+  function upcoming(state) {
+    return state.pending.filter(function (p) { return p.hint; }).map(function (p) {
+      return { hint: p.hint, from: p.from, inDays: p.day - state.day };
+    });
   }
 
   // переход к следующей части дня; после ночи считается итог дня
@@ -226,6 +285,8 @@
     currentEvent: currentEvent,
     choose: choose,
     nextSlot: nextSlot,
+    startDay: startDay,
+    upcoming: upcoming,
     ending: ending
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

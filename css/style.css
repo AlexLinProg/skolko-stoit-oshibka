@@ -94,3 +94,11 @@ h1 { font-size: 30px; margin: 32px 0 12px; }
 }
 .choice { width: 100%; }
 .delta { color: var(--muted); font-size: 15px; }
+
+.news {
+  border-left: 3px solid var(--bad);
+  padding-left: 12px;
+  margin-bottom: 14px;
+}
+.news p { margin: 4px 0; }
+.from { font-size: 14px; color: var(--muted); font-style: italic; }
