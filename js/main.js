@@ -13,8 +13,8 @@
 
   // следующая часть дня: событие или тишина
   function step() {
-    if (state.day > Engine.DAYS) {
-      UI.$('card').textContent = 'Тридцать дней позади. Ты продержался.';
+    if (state.over) {
+      showEnd();
       return;
     }
     UI.renderStats(state);
@@ -40,5 +40,13 @@
     step();
   }
 
+  function showEnd() {
+    var end = Engine.ending(state);
+    UI.showScreen('screen-end');
+    UI.$('end-title').textContent = end.title;
+    UI.$('end-text').textContent = UI.fill(end.text, state);
+  }
+
   UI.$('btn-start').addEventListener('click', start);
+  UI.$('btn-again').addEventListener('click', start);
 })();

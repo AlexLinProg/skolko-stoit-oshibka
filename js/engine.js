@@ -52,7 +52,8 @@
       current: null,  // id события в текущей части дня
       quietToday: 0,
       seen: {},       // id события -> день, когда было
-      decisions: []
+      decisions: [],
+      over: null
     };
   }
 
@@ -142,7 +143,7 @@
     summary.lines.push('Подписки принесли ' + income + ' ₽, расходы ' + state.costs + ' ₽');
 
     // работа выматывает, сон возвращает силы, если ночью не дёргали
-    var nightBusy = state.seen && state.decisions.some(function (d) {
+    var nightBusy = state.decisions.some(function (d) {
       return d.day === state.day && d.slot === 'night';
     });
     applyFx(state, { energy: nightBusy ? 0 : 12 });
@@ -166,10 +167,34 @@
       clients: state.clients - before.clients
     };
 
+    state.over = checkOver(state);
+    summary.over = state.over;
+
     state.day++;
     state.slot = 0;
     state.quietToday = 0;
+    if (!state.over && state.day > DAYS) state.over = { reason: 'win', day: DAYS };
     return summary;
+  }
+
+  var ENDINGS = {
+    win: { title: 'Тридцать дней позади', text: '{name} работает, а ты всё ещё на ногах. Дальше будет проще. Наверное.' },
+    money: { title: 'Кончились деньги', text: 'Нечем платить за сервер. {name} пришлось выключить, пока не найдёшь денег.' },
+    energy: { title: 'Выгорание', text: 'Ты просто не смог встать с кровати. Сервис без тебя не протянул и недели.' },
+    clients: { title: 'Клиентов не осталось', text: 'Последний салон ушёл к конкуренту. Сервис есть, а пользоваться им некому.' }
+  };
+
+  // проигрыш проверяется в конце дня
+  function checkOver(state) {
+    var reason = null;
+    if (state.money < 0) reason = 'money';
+    else if (state.energy <= 0) reason = 'energy';
+    else if (state.clients <= 0 || state.trust <= 0) reason = 'clients';
+    return reason ? { reason: reason, day: state.day } : null;
+  }
+
+  function ending(state) {
+    return state.over ? ENDINGS[state.over.reason] : null;
   }
 
   // fx - {money: -3000, energy: -10, ...}; возвращает реальные изменения после ограничений
@@ -200,7 +225,8 @@
     enterSlot: enterSlot,
     currentEvent: currentEvent,
     choose: choose,
-    nextSlot: nextSlot
+    nextSlot: nextSlot,
+    ending: ending
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
