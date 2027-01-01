@@ -70,7 +70,7 @@
   }
 
   function canHappen(ev, state, slot) {
-    if (ev.fixed) return false;
+    if (ev.fixed || ev.followup) return false;
     var slots = Array.isArray(ev.slot) ? ev.slot : [ev.slot];
     if (slots.indexOf(slot) < 0) return false;
     if (ev.when && !ev.when(state)) return false;
