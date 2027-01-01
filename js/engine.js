@@ -167,12 +167,45 @@
 
     var from = { day: state.day, event: ev.id, choice: choice.id, title: ev.title, label: choice.label };
     var delta = applyFx(state, choice.fx);
+    var text = choice.result;
     schedule(state, choice.later, from);
-    if (choice.set) Object.keys(choice.set).forEach(function (k) { state.flags[k] = choice.set[k]; });
+    setFlags(state, choice.set);
+
+    if (choice.outcomes) {
+      var out = rollOutcome(state, ev, choice);
+      text = text ? text + ' ' + out.text : out.text;
+      mergeDelta(delta, applyFx(state, out.fx));
+      schedule(state, out.later, from);
+      setFlags(state, out.set);
+    }
+
     state.decisions.push({ day: state.day, slot: slotName(state), event: ev.id, choice: choice.id });
     state.current = null;
     state.from = null;
-    return { text: choice.result, delta: delta };
+    return { text: text, delta: delta };
+  }
+
+  function setFlags(state, set) {
+    if (set) Object.keys(set).forEach(function (k) { state.flags[k] = set[k]; });
+  }
+
+  function mergeDelta(a, b) {
+    Object.keys(b).forEach(function (k) { a[k] = (a[k] || 0) + b[k]; });
+    return a;
+  }
+
+  // первый исход - удачный. Когда не выспался, удача хуже
+  function rollOutcome(state, ev, choice) {
+    var rng = Rng.makeRng(state.seed, state.day, slotName(state), ev.id, choice.id);
+    var outs = choice.outcomes;
+    var roll = rng.next();
+    for (var i = 0; i < outs.length - 1; i++) {
+      var p = typeof outs[i].p === 'function' ? outs[i].p(state) : outs[i].p;
+      if (i === 0 && state.energy < 30) p *= 0.7;
+      if (roll < p) return outs[i];
+      roll -= p;
+    }
+    return outs[outs.length - 1];
   }
 
   // что назревает: только то, у чего есть подсказка
