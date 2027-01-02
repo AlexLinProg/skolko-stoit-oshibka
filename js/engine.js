@@ -23,7 +23,9 @@
     energy: [0, 100],
     trust: [0, 100],
     debt: [0, 100],
-    clients: [0, 999]
+    clients: [0, 999],
+    price: [50, 500],
+    costs: [0, 99999]
   };
 
   function clamp(v, min, max) {
